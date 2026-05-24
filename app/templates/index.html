@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>🎬 Recommendation System — CodTech Task-4</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+
+    header { background: linear-gradient(135deg, #1e293b, #0f172a); padding: 1.5rem 2rem; border-bottom: 1px solid #334155; display: flex; align-items: center; gap: 1rem; }
+    header h1 { font-size: 1.5rem; font-weight: 700; color: #f8fafc; }
+    header .badge { background: #e25822; color: #fff; padding: .3rem .8rem; border-radius: 9999px; font-size: .75rem; font-weight: 600; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 2rem 1rem; }
+
+    .controls { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+    label { font-size: .8rem; color: #94a3b8; display: block; margin-bottom: .4rem; text-transform: uppercase; letter-spacing: .05em; }
+    select, button { width: 100%; padding: .65rem 1rem; border-radius: 8px; font-size: .95rem; border: 1px solid #475569; }
+    select { background: #0f1117; color: #e2e8f0; }
+    .algo-btns { display: flex; gap: .5rem; flex-wrap: wrap; }
+    .algo-btn { flex: 1; padding: .6rem; border: 1px solid #475569; background: #0f1117; color: #94a3b8; border-radius: 8px; cursor: pointer; font-size: .85rem; transition: all .2s; }
+    .algo-btn.active { background: #e25822; border-color: #e25822; color: #fff; }
+    .run-btn { background: #e25822; color: #fff; border: none; cursor: pointer; font-weight: 600; font-size: 1rem; padding: .75rem; border-radius: 8px; transition: background .2s; }
+    .run-btn:hover { background: #c94a18; }
+
+    .grid { display: grid; grid-template-columns: 2fr 1fr; gap: 1.5rem; }
+    @media (max-width: 768px) { .grid { grid-template-columns: 1fr; } }
+
+    .section-title { font-size: 1rem; font-weight: 600; color: #cbd5e1; margin-bottom: 1rem; }
+
+    .rec-list { display: flex; flex-direction: column; gap: .75rem; }
+    .rec-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1rem 1.2rem; display: flex; align-items: center; gap: 1rem; transition: border-color .2s; }
+    .rec-card:hover { border-color: #e25822; }
+    .rank { font-size: 1.2rem; font-weight: 700; color: #e25822; min-width: 28px; }
+    .rec-info { flex: 1; }
+    .rec-title { font-weight: 600; font-size: .95rem; }
+    .rec-genre { font-size: .8rem; color: #64748b; margin-top: .2rem; }
+    .stars { display: flex; gap: 2px; }
+    .star { color: #f59e0b; font-size: .9rem; }
+    .rating-num { font-size: .9rem; font-weight: 600; color: #fbbf24; margin-left: 4px; }
+
+    .history-card { background: #1e293b; border: 1px solid #334155; border-radius: 10px; padding: 1rem; margin-bottom: .6rem; }
+    .history-title { font-size: .9rem; font-weight: 500; }
+    .history-meta { font-size: .78rem; color: #64748b; margin-top: .2rem; }
+    .history-rating { float: right; color: #fbbf24; font-weight: 700; }
+
+    .empty { text-align: center; color: #475569; padding: 3rem; font-size: .95rem; }
+    .loading { text-align: center; color: #64748b; padding: 2rem; }
+    .error-msg { background: #450a0a; border: 1px solid #991b1b; border-radius: 8px; padding: 1rem; color: #fca5a5; margin-bottom: 1rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>🎬 Recommendation System</h1>
+    <p style="font-size:.8rem;color:#64748b;margin-top:.2rem">CodTech Internship — Task 4</p>
+  </div>
+  <span class="badge">ML Project</span>
+</header>
+
+<div class="container">
+
+  <div class="controls">
+    <div>
+      <label>Select User</label>
+      <select id="userSelect">
+        {% for u in users %}
+        <option value="{{ u }}">User {{ u }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label>Algorithm</label>
+      <div class="algo-btns">
+        <button class="algo-btn active" data-algo="User-CF">User-CF</button>
+        <button class="algo-btn" data-algo="Item-CF">Item-CF</button>
+        <button class="algo-btn" data-algo="NMF">NMF</button>
+      </div>
+    </div>
+    <div style="display:flex;align-items:flex-end">
+      <button class="run-btn" onclick="getRecommendations()">🎯 Get Recommendations</button>
+    </div>
+  </div>
+
+  <div id="errorBox" class="error-msg" style="display:none"></div>
+
+  <div class="grid">
+    <div>
+      <div class="section-title" id="recTitle">Top 10 Recommendations</div>
+      <div id="recList"><div class="empty">Select a user and click "Get Recommendations"</div></div>
+    </div>
+    <div>
+      <div class="section-title">Watch History</div>
+      <div id="historyList"><div class="empty">—</div></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  let selectedAlgo = "User-CF";
+
+  document.querySelectorAll(".algo-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".algo-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      selectedAlgo = btn.dataset.algo;
+    });
+  });
+
+  function starsHtml(rating) {
+    const full = Math.floor(rating);
+    const half = rating - full >= 0.5 ? "½" : "";
+    return "★".repeat(full) + half;
+  }
+
+  async function getRecommendations() {
+    const userId = document.getElementById("userSelect").value;
+    document.getElementById("recList").innerHTML = '<div class="loading">Loading recommendations…</div>';
+    document.getElementById("errorBox").style.display = "none";
+
+    try {
+      const res = await fetch("/recommend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ user_id: userId, algorithm: selectedAlgo, n: 10 }),
+      });
+      const data = await res.json();
+
+      if (data.error) {
+        document.getElementById("errorBox").textContent = data.error;
+        document.getElementById("errorBox").style.display = "block";
+        document.getElementById("recList").innerHTML = '<div class="empty">Error fetching recommendations.</div>';
+        return;
+      }
+
+      document.getElementById("recTitle").textContent =
+        `Top 10 Recommendations — User ${userId} (${selectedAlgo})`;
+
+      const recHtml = data.recommendations.map((r, i) => `
+        <div class="rec-card">
+          <span class="rank">#${i + 1}</span>
+          <div class="rec-info">
+            <div class="rec-title">${r.movie_title || "Movie " + r.movie_id}</div>
+            <div class="rec-genre">${r.genre || "—"}</div>
+          </div>
+          <div>
+            <div class="stars"><span class="star">${starsHtml(r.predicted_rating)}</span><span class="rating-num">${r.predicted_rating}</span></div>
+          </div>
+        </div>
+      `).join("");
+      document.getElementById("recList").innerHTML = `<div class="rec-list">${recHtml}</div>`;
+
+      const histHtml = (data.history || []).map(h => `
+        <div class="history-card">
+          <span class="history-rating">★ ${h.rating}</span>
+          <div class="history-title">${h.movie_title}</div>
+          <div class="history-meta">${h.genre}</div>
+        </div>
+      `).join("");
+      document.getElementById("historyList").innerHTML = histHtml || '<div class="empty">No history found.</div>';
+
+    } catch (err) {
+      document.getElementById("errorBox").textContent = "Network error: " + err.message;
+      document.getElementById("errorBox").style.display = "block";
+    }
+  }
+</script>
+
+</body>
+</html>
